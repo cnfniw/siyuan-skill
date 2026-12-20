@@ -81,6 +81,52 @@ files={"assets": ...}    # 错
 
 ---
 
+## 建子文档：`path` 必须用标题路径，不能传文档 ID
+
+`POST /api/filetree/createDocWithMd`
+
+```json
+{"notebook":"<boxID>", "path":"/父文档标题/新文档标题", "markdown":"..."}
+```
+
+- ✅ `path: "/微微一叮料理盒 说明书/03 规格参数"`
+  → 正确挂到父文档下，`hpath` = `/微微一叮料理盒 说明书/03 规格参数`
+- ❌ `path: "/20261220174419-de1uudc/03 规格参数"`（传了父文档 ID）
+  → 服务端把这段 ID 当成**标题**去匹配，匹配不到就**新建一个空壳父节点**，
+  实际路径变成 `/20261220181834-xxxxxx/20261220181834-yyyyyy.sy`，侧边栏层级错乱
+
+### `/api/filetree/moveDocs` 同样假成功
+
+```json
+{"fromIDs":["<docID>"], "toID":"<父文档ID>"}
+```
+
+返回 `{"code":0}`，但 `path` 字段纹丝不动，文档不会移动。
+
+**结论**：位置建错只能 `removeDoc` 后按标题路径重建。重建时不要用 `exportMdContent` 拿正文
+（会带回 frontmatter，导致二次污染），直接用手上原始的 markdown 源。
+
+---
+
+## 判断"未使用资源"用官方接口，别查 `assets` 表
+
+`POST /api/asset/getUnusedAssets`（空 body）返回真正未被引用的资源：
+
+```json
+{"code":0,"data":[{"item":"assets/xxx.jpg","name":"xxx.jpg"}]}
+```
+
+而 SQL `select * from assets` 在资源量大时**明显滞后**：实测磁盘 3207 个文件，
+`assets` 表只有 64 条记录，用表做差集会误判"资源已被删除"。
+
+核对资源是否还在，最可靠的是直接列磁盘目录：
+
+```powershell
+Get-ChildItem -LiteralPath "\\<nas>\docker\siyuan\data\data\assets" -File
+```
+
+---
+
 ## 临时兜底：SMB 直写
 
 思源部署在 NAS 时，可直接写入其 `data/assets` 目录：
