@@ -121,6 +121,9 @@ files={"assets": ...}    # 错
 | 手改 `.sy` 的 `Properties.sort` | ⚠️ **会让文档彻底加载失败**，见下 |
 | `moveDocsByID`（`fromIDs` 按目标顺序排列，`toID` 传父文档） | ✅ 生效，目录项顺序随之改变 |
 
+用户侧「文档树 → 更多 → 重建索引」重读 `.sy` 后，目录项顺序**不变**，可放心执行。
+详见 [troubleshooting.md - 文档索引问题](troubleshooting.md#-文档索引问题内核索引不是向量索引)。
+
 **手改 `.sy` 极其危险**：文档属性原本只有 `id / title / type / updated` 四个字段，多写一个
 `"sort"` 就会导致思源重启后拒绝解析该文档。表现极具欺骗性——`blocks` 表里文档行还在、
 `Children` 数组完整、`SELECT count(*)` 子块齐全，但 `getBlockKramdown` 与 `getBlockDOM`
