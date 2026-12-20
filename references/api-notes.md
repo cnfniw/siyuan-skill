@@ -136,3 +136,17 @@ Get-ChildItem -LiteralPath "\\<nas>\docker\siyuan\data\data\assets" -File
 ```
 
 已实测：写入后 HTTP 立即可读。适用于思源服务异常、或需要一次性迁移大量历史图片的场景。**日常仍应走 API**，因为只有 API 会做规范命名与重名保护。
+
+---
+
+## 图片 alt 文字里不要出现英文双引号
+
+Markdown 的 `![alt](assets/xxx.webp)` 一旦 alt 中含英文双引号 `"`，解析会提前结束，
+落库后 alt 只剩引号前那半句。
+
+```
+![下单前必看：含"美的 ≤20L 转盘微波炉不适用"等说明](assets/a.webp)
+→ 实际写入 ![下单前必看：含](assets/a.webp)
+```
+
+改用中文全角双引号，或直接去掉引号。写完务必 `getBlockKramdown` 回读比对 alt 全句。
