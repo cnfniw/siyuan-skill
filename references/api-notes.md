@@ -95,16 +95,38 @@ files={"assets": ...}    # 错
   → 服务端把这段 ID 当成**标题**去匹配，匹配不到就**新建一个空壳父节点**，
   实际路径变成 `/20261220181834-xxxxxx/20261220181834-yyyyyy.sy`，侧边栏层级错乱
 
-### `/api/filetree/moveDocs` 同样假成功
+### `/api/filetree/moveDocs` 假成功，但 `moveDocsByID` 不是
 
-```json
-{"fromIDs":["<docID>"], "toID":"<父文档ID>"}
-```
+两个同名接口行为完全不同，别混用：
 
-返回 `{"code":0}`，但 `path` 字段纹丝不动，文档不会移动。
+| 接口 | 参数 | 实测 |
+|---|---|---|
+| `moveDocs` | `fromPaths` / `toNotebook` / `toPath` | 报 `{"code":-1,"msg":"block not found"}`；路径带 `.sy`、不带 `.sy`、传纯 ID 都失败 |
+| `moveDocsByID` | `{"fromIDs":[...], "toID":"<父文档ID>"}` | `code 0` **且真写盘**，文档被重写，目录项顺序按 `fromIDs` 数组顺序改变 |
 
-**结论**：位置建错只能 `removeDoc` 后按标题路径重建。重建时不要用 `exportMdContent` 拿正文
+返回 `{"code":0}` 但 `path` 字段纹丝不动的情况仍存在，判成败只能回读 `listDocsByPath` 或 `query/sql`。
+
+**结论**：位置建错只能 `removeDocByID` 后按标题路径重建。重建时不要用 `exportMdContent` 拿正文
 （会带回 frontmatter，导致二次污染），直接用手上原始的 markdown 源。
+
+---
+
+## 子文档排序：改标题编号 + `moveDocsByID`，别碰 `.sy`
+
+子文档在侧边栏的显示顺序，既不是标题名也不是 `blocks.sort`，而是**磁盘目录里的文件项顺序**。
+
+| 尝试 | 结果 |
+|---|---|
+| `changeSort`（`paths` 带 `.sy` / 不带 / 用存储路径 / 纯 ID） | 四种写法全部 `code 0`，`blocks.sort` 恒为 0，假成功 |
+| 手改 `.sy` 的 `Properties.sort` | ⚠️ **会让文档彻底加载失败**，见下 |
+| `moveDocsByID`（`fromIDs` 按目标顺序排列，`toID` 传父文档） | ✅ 生效，目录项顺序随之改变 |
+
+**手改 `.sy` 极其危险**：文档属性原本只有 `id / title / type / updated` 四个字段，多写一个
+`"sort"` 就会导致思源重启后拒绝解析该文档。表现极具欺骗性——`blocks` 表里文档行还在、
+`Children` 数组完整、`SELECT count(*)` 子块齐全，但 `getBlockKramdown` 与 `getBlockDOM`
+双双返回空串，容易误判成"索引没建完"。恢复方法：`docker stop` → 用备份覆盖 `.sy` → `docker start`，
+内容立刻回来。**永远不要往 `.sy` 里加字段，改内容一律走 API。**
+
 
 ---
 
