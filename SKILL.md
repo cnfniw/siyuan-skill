@@ -34,6 +34,7 @@ node {baseDir}/scripts/<command>.js --help  # 查看命令帮助
 | **遇到删除问题** | - | [删除保护文档](references/advanced/delete-protection.md) |
 | **遇到搜索问题** | - | [向量搜索配置](references/advanced/vector-search.md#常见问题) |
 | **写入内容格式错误** | - | [格式标准](references/format-standard.md) |
+| **需要上传图片/附件** | 无内置命令，走 HTTP API | [API 实测备注](references/api-notes.md) ⚠️ 字段名必须 `file[]` |
 
 > 📋 更多场景：[troubleshooting.md](references/troubleshooting.md)
 
