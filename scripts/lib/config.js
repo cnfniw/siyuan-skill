@@ -6,6 +6,9 @@
 const fs = require('fs');
 const path = require('path');
 
+// 凭证文件来源提示只在每个进程打印一次，避免多模块重复实例化时的噪音
+let secretsSourceReported = false;
+
 /**
  * ConfigManager 类
  * 处理配置的加载、验证和保存
@@ -111,10 +114,14 @@ class ConfigManager {
     
     // 从配置文件加载配置
     const fileConfig = this.loadFromFile();
-    
+
+    // 从用户级凭证文件加载（低于 config.json 与环境变量，仅作兜底）
+    const secretsConfig = this.loadFromSecretsFile();
+
     // 简单合并配置，确保嵌套对象被正确覆盖
     const mergedConfig = {
       ...this.defaultConfig,
+      ...secretsConfig,
       ...fileConfig,
       ...envConfig,
       ...this.overrideConfig,
@@ -166,6 +173,55 @@ class ConfigManager {
     return this.validateConfig(mergedConfig);
   }
   
+  /**
+   * 从用户级凭证文件加载配置（最低优先级的密钥来源）
+   * 路径：Windows %USERPROFILE%\.secrets\siyuan.env，Linux/macOS ~/.secrets/siyuan.env
+   * 规则：KEY=VALUE，每行一个；# 开头为注释；<...> 视为未填写的占位符并跳过。
+   * 优先级：环境变量 > config.json > 本文件 > 内置默认值
+   * 读取成功时只在 stderr 打印来源路径，绝不打印 token 值。
+   * @returns {Object} 凭证文件中的配置
+   */
+  loadFromSecretsFile() {
+    const home = process.env.USERPROFILE || process.env.HOME || '';
+    if (!home) return {};
+    const candidates = [
+      path.join(home, '.secrets', 'siyuan.env'),
+      process.env.SIYUAN_ENV_FILE || ''
+    ].filter(Boolean);
+
+    for (const file of candidates) {
+      if (!fs.existsSync(file)) continue;
+      const out = {};
+      let filled = 0;
+      try {
+        const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+        for (const raw of lines) {
+          const line = raw.trim();
+          if (!line || line.startsWith('#') || !line.includes('=')) continue;
+          const idx = line.indexOf('=');
+          const key = line.slice(0, idx).trim();
+          let val = line.slice(idx + 1).trim().replace(/^["']|["']$/g, '');
+          if (val.startsWith('<') && val.endsWith('>')) continue; // 占位符
+          if (key === 'SIYUAN_BASE_URL') { out.baseURL = val; filled++; }
+          else if (key === 'SIYUAN_TOKEN') { out.token = val; filled++; }
+          else if (key === 'SIYUAN_TIMEOUT') { out.timeout = parseInt(val, 10); filled++; }
+          else if (key === 'SIYUAN_PERMISSION_MODE') { out.permissionMode = val; filled++; }
+          else if (key === 'SIYUAN_DEFAULT_NOTEBOOK') { out.defaultNotebook = val; filled++; }
+        }
+        if (filled) {
+          if (!secretsSourceReported) {
+            console.error(`配置来源：${file}`);
+            secretsSourceReported = true;
+          }
+          return out;
+        }
+      } catch (error) {
+        console.error(`凭证文件读取失败: ${file}`, error.message);
+      }
+    }
+    return {};
+  }
+
   /**
    * 从环境变量加载配置
    * @returns {Object} 环境变量配置

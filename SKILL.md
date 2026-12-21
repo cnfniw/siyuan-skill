@@ -16,6 +16,28 @@ node {baseDir}/scripts/<command>.js [options]
 node {baseDir}/scripts/<command>.js --help  # 查看命令帮助
 ```
 
+## 凭证与配置（本地约定）
+
+凭证**不要放进技能目录**。本技能按以下顺序取配置，后者不会覆盖前者：
+
+| 优先级 | 来源 | 说明 |
+| --- | --- | --- |
+| 1 | 环境变量 `SIYUAN_*` | 最高优先，临时覆盖、CI |
+| 2 | 技能目录 `config.json` | 上游原生方式；**只放 baseURL / timeout / permissionMode，不要放 token** |
+| 3 | `~/.secrets/siyuan.env` | 兜底，推荐长期使用；Windows `%USERPROFILE%\.secrets\siyuan.env` |
+| 4 | 内置默认值 | `http://localhost:6806`，无 token |
+
+凭证文件格式（每行一个，`#` 注释，`<...>` 占位符自动跳过）：
+
+```
+SIYUAN_BASE_URL=http://192.168.6.15:6806
+SIYUAN_TOKEN=你的 API token
+```
+
+命中第 3 项时，stderr 会打印一行 `配置来源：<路径>`，**不会打印 token 值**。四处都拿不到 token 时，连接会失败并报 `Auth failed`，此时应停下来向用户索要，不要猜默认值。
+
+> 群晖/局域网部署时通常不在本机装思源，因此第 3 项是主要来源；Windows 本机装了思源的话，用第 1、2 项即可。
+
 ## 场景化快速开始
 
 > 💡 根据你的任务场景，快速找到对应的命令和工作流
