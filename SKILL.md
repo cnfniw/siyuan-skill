@@ -30,7 +30,7 @@ node {baseDir}/scripts/<command>.js --help  # 查看命令帮助
 凭证文件格式（每行一个，`#` 注释，`<...>` 占位符自动跳过）：
 
 ```
-SIYUAN_BASE_URL=http://192.168.6.15:6806
+SIYUAN_BASE_URL=http://localhost:6806
 SIYUAN_TOKEN=你的 API token
 ```
 
